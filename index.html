@@ -63,6 +63,18 @@
           </div>
           <p class="claw-aside" id="clawAside">Was that so hard?</p>
         </div>
+
+        <!-- one-step-at-a-time breakdown -->
+        <div class="step-scene" id="stepScene" aria-hidden="true">
+          <span class="step-label" id="stepLabel">STEP 1</span>
+          <p class="step-text" id="stepText">Just gather what you need.</p>
+        </div>
+
+        <!-- body-doubling focus sprint -->
+        <div class="focus-scene" id="focusScene" aria-hidden="true">
+          <p class="focus-task" id="focusTask">Wash dishes</p>
+          <p class="focus-line" id="focusLine">I'm right here. Go.</p>
+        </div>
       </div>
 
       <!-- live digits over the LED strip -->
@@ -82,6 +94,10 @@
     </div>
 
     <div class="post-actions hidden" id="postActions">
+      <div class="help-row">
+        <button class="pixel-btn btn-help-do" id="breakdownBtn">🪜 BREAK IT DOWN</button>
+        <button class="pixel-btn btn-help-do" id="focusBtn">⏱ FOCUS WITH ME</button>
+      </div>
       <button class="pixel-btn btn-remind-toggle" id="remindToggleBtn">⏰ REMIND ME INSTEAD</button>
     </div>
 
@@ -94,6 +110,41 @@
         <button class="pixel-btn time-chip" data-preset="tomorrow">TOMORROW</button>
       </div>
       <input type="text" id="stepOneInput" placeholder="optional: what's step one?" maxlength="60" autocomplete="off" />
+    </div>
+
+    <!-- breakdown controls -->
+    <div class="tool-panel hidden" id="breakdownPanel">
+      <p class="tool-label" id="breakdownPrompt">What's the very first move? Pick one or tell me.</p>
+      <div class="starter-chips" id="starterChips"></div>
+      <div class="entry-row">
+        <input type="text" id="stepInput" placeholder="…or type your own first step" maxlength="70" autocomplete="off" />
+        <button class="pixel-btn btn-add" id="stepSetBtn">SET</button>
+      </div>
+      <div class="tool-actions" id="stepActions">
+        <button class="pixel-btn btn-done" id="stepDoneNextBtn">✅ DONE — NEXT STEP</button>
+        <button class="pixel-btn btn-remind-toggle" id="stepFinishBtn">🏁 ALL DONE</button>
+      </div>
+      <button class="pixel-btn btn-skip tool-quit" id="breakdownQuitBtn">← back</button>
+    </div>
+
+    <!-- focus sprint controls -->
+    <div class="tool-panel hidden" id="focusPanel">
+      <div class="focus-choose" id="focusChoose">
+        <p class="tool-label">How long are we sitting here?</p>
+        <div class="time-chips">
+          <button class="pixel-btn time-chip" data-focus="5">5 MIN</button>
+          <button class="pixel-btn time-chip" data-focus="15">15 MIN</button>
+          <button class="pixel-btn time-chip" data-focus="25">25 MIN</button>
+        </div>
+        <button class="pixel-btn btn-skip tool-quit" id="focusQuitBtn">← back</button>
+      </div>
+      <div class="focus-running hidden" id="focusRunning">
+        <div class="tool-actions">
+          <button class="pixel-btn btn-remind-toggle" id="focusPauseBtn">⏸ PAUSE</button>
+          <button class="pixel-btn btn-done" id="focusDoneBtn">✅ I DID IT</button>
+        </div>
+        <button class="pixel-btn btn-skip tool-quit" id="focusGiveUpBtn">give up</button>
+      </div>
     </div>
   </main>
 
@@ -117,6 +168,8 @@
       <li>Tap "Ask Shelldon" (or the shell itself). He picks ONE.</li>
       <li>You get 10 seconds before it locks in. One re-roll allowed &mdash; that's it.</li>
       <li>Mark it done or skip it right away, or tap "Remind me" to set a deadline instead.</li>
+      <li>Stuck starting? "Break it down" shows one tiny step at a time &mdash; never the whole scary list.</li>
+      <li>Can't focus alone? "Focus with me" runs a timer while Shelldon sits with you (body doubling).</li>
       <li>Enable the bell (top right) for a real push notification when a deadline hits.</li>
       <li>Miss one? It'll be waiting for you next time you open the app &mdash; no guilt, but no hiding either.</li>
       <li>Streak counts days you actually follow through.</li>

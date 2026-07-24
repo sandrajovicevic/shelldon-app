@@ -40,8 +40,35 @@
   var queueList = document.getElementById('queueList');
   var remindToggleBtn = document.getElementById('remindToggleBtn');
   var remindPanel = document.getElementById('remindPanel');
-  var timeChips = document.querySelectorAll('.time-chip');
+  var timeChips = document.querySelectorAll('#remindPanel .time-chip');
   var stepOneInput = document.getElementById('stepOneInput');
+
+  // breakdown + focus
+  var breakdownBtn = document.getElementById('breakdownBtn');
+  var focusBtn = document.getElementById('focusBtn');
+  var stepScene = document.getElementById('stepScene');
+  var stepLabel = document.getElementById('stepLabel');
+  var stepText = document.getElementById('stepText');
+  var focusScene = document.getElementById('focusScene');
+  var focusTaskEl = document.getElementById('focusTask');
+  var focusLine = document.getElementById('focusLine');
+  var breakdownPanel = document.getElementById('breakdownPanel');
+  var breakdownPrompt = document.getElementById('breakdownPrompt');
+  var starterChips = document.getElementById('starterChips');
+  var stepInput = document.getElementById('stepInput');
+  var stepSetBtn = document.getElementById('stepSetBtn');
+  var stepActions = document.getElementById('stepActions');
+  var stepDoneNextBtn = document.getElementById('stepDoneNextBtn');
+  var stepFinishBtn = document.getElementById('stepFinishBtn');
+  var breakdownQuitBtn = document.getElementById('breakdownQuitBtn');
+  var focusPanel = document.getElementById('focusPanel');
+  var focusChoose = document.getElementById('focusChoose');
+  var focusRunning = document.getElementById('focusRunning');
+  var focusPauseBtn = document.getElementById('focusPauseBtn');
+  var focusDoneBtn = document.getElementById('focusDoneBtn');
+  var focusGiveUpBtn = document.getElementById('focusGiveUpBtn');
+  var focusQuitBtn = document.getElementById('focusQuitBtn');
+  var focusChips = document.querySelectorAll('[data-focus]');
 
   var MAX_OPTIONS = 5;
   var MIN_OPTIONS = 2;
@@ -552,8 +579,17 @@
   // ---------- Helpers ----------
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
+  // The CRT screen shows exactly one of: plain text, the claw card,
+  // a breakdown step, or the focus sprint.
+  function setScreenMode(mode) {
+    bubble.classList.remove('card-mode', 'step-mode', 'focus-mode');
+    if (mode === 'card') bubble.classList.add('card-mode');
+    else if (mode === 'step') bubble.classList.add('step-mode');
+    else if (mode === 'focus') bubble.classList.add('focus-mode');
+  }
+
   function setBubble(text, isVerdict) {
-    bubble.classList.remove('card-mode'); // text and the claw card are mutually exclusive
+    setScreenMode('text');
     bubbleText.textContent = text;
     bubble.classList.toggle('verdict', !!isVerdict);
   }
@@ -563,10 +599,9 @@
     clawCardText.textContent = choice;
     clawAside.textContent = asideText;
     bubble.classList.add('verdict');
-    // restart the drop animation even on a re-roll
-    bubble.classList.remove('card-mode');
+    setScreenMode('text'); // reset so the drop animation restarts even on a re-roll
     void bubble.offsetWidth;
-    bubble.classList.add('card-mode');
+    setScreenMode('card');
   }
 
   function updateAskAvailability() {
@@ -617,6 +652,9 @@
     remindPanel.classList.add('hidden');
     remindToggleBtn.classList.remove('active');
     shellWrap.classList.remove('awaiting-commit');
+    breakdownPanel.classList.add('hidden');
+    focusPanel.classList.add('hidden');
+    endFocusCleanup();
     stepOneInput.value = '';
     entrySection.classList.remove('hidden');
     setBubble(IDLE_PROMPTS[mode], false);
@@ -751,6 +789,244 @@
     setTimeout(resetToEntry, 1400);
   }
 
+  // ---------- Breakdown (one step at a time) ----------
+  var STARTER_STEPS = [
+    'Gather what you need',
+    'Clear a space to work',
+    'Do the ugliest 2 minutes',
+    'Just open/find the thing',
+    'Set a 5-min timer and start',
+    'Put your phone across the room',
+    'Write the very first sentence',
+    'Stand up and walk to it',
+  ];
+  var NEXT_STEP_PROMPTS = [
+    "Good. What's the next tiny move?",
+    'One down. Next smallest thing?',
+    "Keep going. What's next?",
+    "Don't stop now. Next step?",
+  ];
+  var BREAKDOWN_DONE = [
+    'You did the whole thing. Look at you.', 'Finished. I had my doubts.', 'Done. One step at a time. Told you.',
+  ];
+  var currentChoice = function () { return (lastPickIndex >= 0 && options[lastPickIndex]) || 'this'; };
+  var stepCount = 1;
+
+  function shuffle(arr) { return arr.slice().sort(function () { return Math.random() - 0.5; }); }
+
+  function renderStarterChips(first) {
+    starterChips.innerHTML = '';
+    shuffle(STARTER_STEPS).slice(0, 4).forEach(function (s) {
+      var b = document.createElement('button');
+      b.className = 'starter-chip';
+      b.type = 'button';
+      b.textContent = s;
+      b.addEventListener('click', function () { setStep(s); });
+      starterChips.appendChild(b);
+    });
+  }
+
+  function leaveRevealForTool() {
+    clearInterval(countdownTimer);
+    shellWrap.classList.remove('awaiting-commit');
+    countdownWrap.classList.add('hidden');
+    postActions.classList.add('hidden');
+    remindPanel.classList.add('hidden');
+    remindToggleBtn.classList.remove('active');
+  }
+
+  function enterBreakdown() {
+    if (phase !== 'revealed' && phase !== 'locked') return;
+    phase = 'breakdown';
+    leaveRevealForTool();
+    focusPanel.classList.add('hidden');
+    stepCount = 1;
+    breakdownPrompt.textContent = "What's the very first move on “" + currentChoice() + "”? Pick one or tell me.";
+    renderStarterChips(true);
+    stepInput.value = '';
+    stepActions.classList.add('hidden');
+    stepLabel.textContent = 'STEP 1';
+    stepText.textContent = 'Pick a first move below ↓';
+    setScreenMode('step');
+    bubble.classList.add('verdict');
+    breakdownPanel.classList.remove('hidden');
+    setShellState('idle');
+  }
+
+  function setStep(text) {
+    text = (text || '').trim();
+    if (!text) return;
+    stepText.textContent = '→ ' + text;
+    stepInput.value = '';
+    stepActions.classList.remove('hidden');
+    playClickSound();
+  }
+
+  function stepNext() {
+    stepCount += 1;
+    stepLabel.textContent = 'STEP ' + stepCount;
+    stepText.textContent = 'Pick the next move below ↓';
+    breakdownPrompt.textContent = pick(NEXT_STEP_PROMPTS);
+    renderStarterChips(false);
+    stepInput.value = '';
+    stepActions.classList.add('hidden');
+    playClickSound();
+  }
+
+  function stepFinish() {
+    registerActedOn();
+    setShellState('pleased');
+    breakdownPanel.classList.add('hidden');
+    setBubble(pick(BREAKDOWN_DONE), true);
+    playDoneSound();
+    setTimeout(resetToEntry, 1500);
+  }
+
+  function quitToReveal() {
+    breakdownPanel.classList.add('hidden');
+    focusPanel.classList.add('hidden');
+    endFocusCleanup();
+    phase = 'revealed';
+    setScreenMode('card');
+    postActions.classList.remove('hidden');
+    shellWrap.classList.add('awaiting-commit');
+    setShellState('reveal');
+  }
+
+  // ---------- Body-doubling focus sprint ----------
+  var FOCUS_START = [
+    "I'm right here. Go.", "Clock's running. So are you.", "No tabs. No snacks. Just this.", "Start. I'm watching. Fondly.",
+  ];
+  var FOCUS_HALFWAY = [
+    'Halfway. Don’t you dare open another tab.', 'Still here. Still going. Good.', 'Halfway there. Keep moving.',
+  ];
+  var FOCUS_NUDGES = [
+    'Eyes on it.', 'Still with me?', 'Keep going.', 'Almost. Hold on.',
+  ];
+  var FOCUS_END = [
+    "Time. Did you actually do it?", "That's the buzzer. Well?", "Time's up. Progress?",
+  ];
+  var FOCUS_DONE = [
+    'Look at you, functioning.', 'See? Body doubling works.', 'Good. That wasn’t so bad.',
+  ];
+  var FOCUS_GIVEUP = [
+    'Fine. We stop. No drama.', 'Okay. Rest. Try again later.', 'Stopped. The world keeps turning.',
+  ];
+  var focusState = { remaining: 0, duration: 0, timer: null, paused: false, ended: false, lastFrac: 0 };
+
+  function fmtTime(sec) {
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function enterFocus() {
+    if (phase !== 'revealed' && phase !== 'locked') return;
+    phase = 'focus';
+    leaveRevealForTool();
+    breakdownPanel.classList.add('hidden');
+    focusScene.classList.remove('done');
+    focusTaskEl.textContent = currentChoice();
+    focusLine.textContent = 'How long are we sitting here?';
+    setScreenMode('focus');
+    bubble.classList.add('verdict');
+    focusChoose.classList.remove('hidden');
+    focusRunning.classList.add('hidden');
+    focusPanel.classList.remove('hidden');
+    setShellState('idle');
+  }
+
+  function renderFocusDigits() {
+    countdownCaption.textContent = focusState.ended ? "TIME'S UP" : 'FOCUS';
+    countdownDigits.textContent = fmtTime(Math.max(0, focusState.remaining));
+    countdownDigits.classList.add('led-time');
+    countdownDigits.classList.toggle('led-locked', focusState.ended);
+  }
+
+  function startSprint(mins) {
+    focusChoose.classList.add('hidden');
+    focusRunning.classList.remove('hidden');
+    focusState = { remaining: mins * 60, duration: mins * 60, timer: null, paused: false, ended: false, lastFrac: 0 };
+    focusPauseBtn.textContent = '⏸ PAUSE';
+    focusScene.classList.remove('done');
+    focusLine.textContent = pick(FOCUS_START);
+    countdownWrap.classList.remove('hidden');
+    renderFocusDigits();
+    ensureAudio();
+    tone(392, 0, 0.1); tone(523, 0.1, 0.14);
+    if (navigator.vibrate) navigator.vibrate(30);
+    focusState.timer = setInterval(focusTick, 1000);
+  }
+
+  function focusTick() {
+    if (focusState.paused || focusState.ended) return;
+    focusState.remaining -= 1;
+    if (focusState.remaining <= 0) { endFocusTimer(); return; }
+    renderFocusDigits();
+    var frac = 1 - focusState.remaining / focusState.duration;
+    if (focusState.lastFrac < 0.5 && frac >= 0.5) focusLine.textContent = pick(FOCUS_HALFWAY);
+    else if (focusState.lastFrac < 0.25 && frac >= 0.25) focusLine.textContent = pick(FOCUS_NUDGES);
+    else if (focusState.lastFrac < 0.8 && frac >= 0.8) focusLine.textContent = pick(FOCUS_NUDGES);
+    focusState.lastFrac = frac;
+  }
+
+  function endFocusTimer() {
+    focusState.ended = true;
+    clearInterval(focusState.timer);
+    focusState.remaining = 0;
+    renderFocusDigits();
+    focusScene.classList.add('done');
+    focusLine.textContent = pick(FOCUS_END);
+    focusPauseBtn.textContent = '➕ 5 MORE';
+    playDoneSound();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  }
+
+  function endFocusCleanup() {
+    clearInterval(focusState.timer);
+    countdownWrap.classList.add('hidden');
+    countdownDigits.classList.remove('led-time', 'led-locked');
+    focusScene.classList.remove('done');
+  }
+
+  function focusPauseOrExtend() {
+    if (focusState.ended) {
+      // "+5 more" after the buzzer
+      focusState.remaining = 5 * 60;
+      focusState.duration += 5 * 60;
+      focusState.ended = false;
+      focusState.lastFrac = 1;
+      focusScene.classList.remove('done');
+      focusPauseBtn.textContent = '⏸ PAUSE';
+      focusLine.textContent = 'Fine. Five more.';
+      renderFocusDigits();
+      focusState.timer = setInterval(focusTick, 1000);
+      return;
+    }
+    focusState.paused = !focusState.paused;
+    focusPauseBtn.textContent = focusState.paused ? '▶ RESUME' : '⏸ PAUSE';
+    if (focusState.paused) focusLine.textContent = "Paused. I'll wait. Not forever.";
+    else focusLine.textContent = pick(FOCUS_NUDGES);
+  }
+
+  function focusDone() {
+    endFocusCleanup();
+    focusPanel.classList.add('hidden');
+    registerActedOn();
+    setShellState('pleased');
+    setBubble(pick(FOCUS_DONE), true);
+    playDoneSound();
+    setTimeout(resetToEntry, 1500);
+  }
+
+  function focusGiveUp() {
+    endFocusCleanup();
+    focusPanel.classList.add('hidden');
+    setShellState('annoyed');
+    setBubble(pick(FOCUS_GIVEUP), true);
+    playSkipSound();
+    setTimeout(resetToEntry, 1500);
+  }
+
   // ---------- Wire up ----------
   addBtn.addEventListener('click', addOption);
   optionInput.addEventListener('keydown', function (e) {
@@ -763,6 +1039,21 @@
   didItBtn.addEventListener('click', handleDidIt);
   skipBtn.addEventListener('click', handleSkip);
   rerollBtn.addEventListener('click', handleReroll);
+
+  breakdownBtn.addEventListener('click', enterBreakdown);
+  focusBtn.addEventListener('click', enterFocus);
+  stepSetBtn.addEventListener('click', function () { setStep(stepInput.value); });
+  stepInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); setStep(stepInput.value); } });
+  stepDoneNextBtn.addEventListener('click', stepNext);
+  stepFinishBtn.addEventListener('click', stepFinish);
+  breakdownQuitBtn.addEventListener('click', quitToReveal);
+  focusChips.forEach(function (btn) {
+    btn.addEventListener('click', function () { startSprint(parseInt(btn.getAttribute('data-focus'), 10)); });
+  });
+  focusPauseBtn.addEventListener('click', focusPauseOrExtend);
+  focusDoneBtn.addEventListener('click', focusDone);
+  focusGiveUpBtn.addEventListener('click', focusGiveUp);
+  focusQuitBtn.addEventListener('click', quitToReveal);
 
   modeButtons.forEach(function (btn) {
     btn.addEventListener('click', function () {

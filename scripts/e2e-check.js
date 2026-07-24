@@ -204,6 +204,50 @@ const server = http.createServer((req, res) => {
   console.log('backup error visible on garbage input (should not contain hidden):', backupErrorClass);
   await page.click('#closeBackup');
 
+  // ---- breakdown: one step at a time ----
+  await page.click('[data-mode="task"]');
+  for (const opt of ['Clean the kitchen', 'Do laundry']) { await page.fill('#optionInput', opt); await page.click('#addBtn'); }
+  await page.click('#shellWrap');
+  await page.waitForTimeout(900);
+  await page.click('#breakdownBtn');
+  await page.waitForTimeout(150);
+  const stepPanelVisible = await page.getAttribute('#breakdownPanel', 'class');
+  console.log('breakdown panel shown (not hidden):', stepPanelVisible);
+  await page.click('.starter-chip');
+  await page.waitForTimeout(100);
+  const stepAfterChip = await page.textContent('#stepText');
+  console.log('step text after picking a starter (starts with arrow):', /^→/.test(stepAfterChip.trim()));
+  await page.click('#stepDoneNextBtn');
+  const stepLabel2 = await page.textContent('#stepLabel');
+  console.log('step label after next (expect STEP 2):', stepLabel2);
+  const streakBeforeBd = await page.textContent('#streakCount');
+  await page.click('#stepFinishBtn');
+  await page.waitForTimeout(1600);
+  const streakAfterBd = await page.textContent('#streakCount');
+  console.log('streak before/after finishing breakdown:', streakBeforeBd, '->', streakAfterBd);
+
+  // ---- focus sprint ----
+  for (const opt of ['Reply to emails', 'Pay bills']) { await page.fill('#optionInput', opt); await page.click('#addBtn'); }
+  await page.click('#shellWrap');
+  await page.waitForTimeout(900);
+  await page.click('#focusBtn');
+  await page.waitForTimeout(120);
+  await page.click('[data-focus="5"]');
+  await page.waitForTimeout(1200);
+  const focusDigits = await page.textContent('#countdownDigits');
+  console.log('focus countdown ticking (mm:ss below 05:00):', /^0[0-4]:\d\d$/.test(focusDigits.trim()), focusDigits);
+  await page.click('#focusPauseBtn');
+  await page.waitForTimeout(100);
+  const pausedLabel = await page.textContent('#focusPauseBtn');
+  console.log('pause button label after pausing (expect RESUME):', pausedLabel);
+  const streakBeforeFocus = await page.textContent('#streakCount');
+  await page.click('#focusDoneBtn');
+  await page.waitForTimeout(1600);
+  const streakAfterFocus = await page.textContent('#streakCount');
+  console.log('streak before/after focus "I did it":', streakBeforeFocus, '->', streakAfterFocus);
+  const focusPanelHidden = await page.getAttribute('#focusPanel', 'class');
+  console.log('focus panel hidden after done:', focusPanelHidden);
+
   // ---- iOS detection: simulate iPhone Safari, not installed ----
   await context.close();
   const iosContext = await browser.newContext({
