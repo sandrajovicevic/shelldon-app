@@ -19,7 +19,9 @@ Serve it over HTTPS (e.g. GitHub Pages), then use "Add to Home Screen" (iOS Safa
 ## Structure
 
 - `index.html`, `styles.css`, `app.js` — the app
-- `shell-design.js` — shared pixel-art module; generates Shelldon's expressions for both the live in-app character and the manifest icons
-- `scripts/gen-icons.js` — regenerates `icons/*.png` from `shell-design.js`
+- `assets/` — the cabinet and Shelldon artwork
+- `worker/` — Cloudflare Worker with a D1 database; stores commitments and sends the push reminders
+- `scripts/gen-icons.js` — regenerates `icons/*.png` from `assets/hero-idle.png`
+- `scripts/remove-bg.js` — makes the background of the artwork transparent
 - `scripts/e2e-check.js` — a Playwright smoke-test driver for the golden path (dev tool, not required to run the app)
 - `manifest.webmanifest`, `service-worker.js` — PWA install + offline support
